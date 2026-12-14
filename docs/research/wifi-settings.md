@@ -42,7 +42,7 @@ is a compact reference for the layout.
 
 If the PMK is all zero the passphrase must be turned into the PMK
 (PBKDF2-HMAC-SHA1, 4096 rounds, SSID as salt). On the ARM7 this takes about
-10 seconds even with the HMAC pad states precomputed (two SHA-1 compressions
+12 seconds even with the HMAC pad states precomputed (two SHA-1 compressions
 per round); the patch does it at connect time, once per session.
 
 ## How DWC uses the slots

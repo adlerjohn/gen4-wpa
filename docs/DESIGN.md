@@ -123,11 +123,13 @@ missing, the supplicant derives it with PBKDF2 (4096 iterations). That is
 the only hot path, so the SHA-1 code is built with `-O2`, pads in whole
 blocks and runs its rounds as four fixed-function loops, and PBKDF2
 compresses the HMAC key's inner and outer pad blocks once, leaving two SHA-1
-compressions per iteration instead of four. The derivation takes about 10 s
-of emulated time in melonDS (measured with the same payload code in the
-Mario Kart DS port, kart-wpa; it was about 57 s before these changes). The
-derived PMK is kept for the session, keyed by SSID and passphrase, so WCM's
-connection retries do not derive it again.
+compressions per iteration instead of four. In melonDS (DSi mode) the
+derivation alone takes 11.5 s of emulated ARM7 time, down from 49 s before
+these changes. That was measured with a test ROM that runs the payload's
+`pbkdf2_sha1` from main RAM with interrupts off; in the game, interrupts and
+the other ARM7 threads add to it. The derived PMK is kept for the session,
+keyed by SSID and passphrase, so WCM's connection retries do not derive it
+again.
 
 ### Access point virtualization (`apcfg.c`)
 
