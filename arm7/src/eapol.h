@@ -43,6 +43,10 @@ typedef struct
     bool ptk_installed;
     bool gtk_installed;
     uint8_t gtk_idx;
+
+    // RSN/WPA IE from our association request, if known (see eapol_set_ie)
+    uint8_t ie[40];
+    uint8_t ie_len;
 } eapol_ctx;
 
 // Reset handshake state and set the per-connection parameters.
@@ -51,8 +55,13 @@ void eapol_start(eapol_ctx *ctx, const uint8_t pmk[32],
                  uint8_t proto, uint8_t pairwise, uint8_t group);
 
 // Builds the RSN/WPA information element the station advertises in its
-// association request (and must repeat in message 2/4). Returns its length.
+// association request (and must repeat in message 2). Returns its length.
+// If eapol_set_ie() was called, that exact IE is returned instead.
 size_t eapol_build_ie(const eapol_ctx *ctx, uint8_t *out);
+
+// Overrides the IE sent in message 2 with the one actually used in the
+// association request (the AP compares them byte for byte).
+void eapol_set_ie(eapol_ctx *ctx, const uint8_t *ie, size_t len);
 
 // Process an EAPOL frame (starting at the protocol version byte; no LLC/SNAP).
 // Returns 0 if consumed, <0 if invalid/ignored.

@@ -14,9 +14,10 @@
 // and are used by the DSi Wi-Fi backend when the game connects.
 //
 // Writes from the ARM9 to the DS slots are filtered so that only the WFC
-// user-ID bytes (0xF0-0xFD of each page) ever reach the real flash; all other
-// changes to the virtual pages are discarded. The user's real connection
-// settings are therefore never modified while the game runs in DSi mode.
+// user-ID bytes (0xF0-0xFD of each page) ever reach the real flash. Other
+// changes are applied to the virtual pages only (so DWC's read-back
+// verification succeeds) and are lost when the game is restarted. The user's
+// real connection settings are therefore never modified in DSi mode.
 
 #ifndef GEN4WPA_APCFG_H
 #define GEN4WPA_APCFG_H
@@ -95,7 +96,7 @@ void apcfg_patch_read(const apcfg_state *st, uint32_t addr, uint8_t *buf,
 
 // Decides what to do with an ARM9 page write of `size` bytes at `addr`.
 //   APCFG_WRITE_PASS:  not ours, perform the original write.
-//   APCFG_WRITE_DROP:  discard (report success to the ARM9).
+//   APCFG_WRITE_DROP:  virtual-only change; nothing to write to flash.
 //   APCFG_WRITE_MERGED: write `merged` (APCFG_PAGE_SIZE bytes) at *out_addr.
 // `rd` is used to fetch the current real page.
 enum { APCFG_WRITE_PASS = 0, APCFG_WRITE_DROP = 1, APCFG_WRITE_MERGED = 2 };

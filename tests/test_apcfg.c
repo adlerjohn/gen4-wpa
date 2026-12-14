@@ -223,17 +223,43 @@ int main(void)
            "real slot 1 SSID overwritten");
     printf("ok   user-ID writes merged into real pages only\n");
 
-    // ---- A settings-utility write that changes the SSID is dropped
+    // ---- A settings-utility write that changes the SSID stays virtual
     {
-        uint8_t w[0x100], merged[0x100];
+        uint8_t w[0x100], merged[0x100], real_before[0x100];
         uint32_t out_addr;
+        memcpy(real_before, flash + DS_BASE + 0x200, 0x100);
         memcpy(w, v + 0x200, 0x100);
         strcpy((char *)w + 0x40, "Hacked");
         crc_page(w);
-        // Write only the first half (no uid bytes) -> dropped
+        // First half (no uid bytes): nothing reaches the flash ...
         int r = apcfg_filter_write(&st, rd, DS_BASE + 0x200, w, 0x80, merged,
                                    &out_addr);
         EXPECT(r == APCFG_WRITE_DROP, "non-uid write not dropped");
+        // ... second half (has uid bytes): only uid bytes are merged.
+        r = apcfg_filter_write(&st, rd, DS_BASE + 0x280, w + 0x80, 0x80, merged,
+                               &out_addr);
+        EXPECT(r == APCFG_WRITE_MERGED, "uid half not merged");
+        EXPECT(memcmp(merged, real_before, 0xF0) == 0, "real page body changed");
+        memcpy(flash + out_addr, merged, 0x100);
+        // Read-back (DWC verify) must match what was written.
+        uint8_t back[0x100];
+        rd(DS_BASE + 0x200, 0x100, back);
+        apcfg_patch_read(&st, DS_BASE + 0x200, back, 0x100);
+        EXPECT(memcmp(back, w, 0x100) == 0, "verify of virtual-only write");
+        EXPECT(strcmp((char *)flash + DS_BASE + 0x240, "Hacked") != 0,
+               "SSID change reached the flash");
+        // Erase-all style write of a full page of zeros: virtual only,
+        // except the uid bytes which become zero on the real page too.
+        memset(w, 0, sizeof(w));
+        r = apcfg_filter_write(&st, rd, DS_BASE + 0x100, w, 0x100, merged,
+                               &out_addr);
+        EXPECT(r == APCFG_WRITE_MERGED, "erase write");
+        EXPECT(strcmp((char *)merged + 0x40, (char *)flash + DS_BASE + 0x140) == 0,
+               "erase wiped real page body");
+        memcpy(flash + out_addr, merged, 0x100);
+        rd(DS_BASE + 0x100, 0x100, back);
+        apcfg_patch_read(&st, DS_BASE + 0x100, back, 0x100);
+        EXPECT(memcmp(back, w, 0x100) == 0, "verify of erase write");
         // Writes outside the AP pages pass through
         r = apcfg_filter_write(&st, rd, USER_AREA, w, 0x70, merged, &out_addr);
         EXPECT(r == APCFG_WRITE_PASS, "user settings write not passed");
@@ -241,7 +267,7 @@ int main(void)
                                &out_addr);
         EXPECT(r == APCFG_WRITE_PASS, "write below AP pages not passed");
     }
-    printf("ok   other writes dropped/passed correctly\n");
+    printf("ok   virtual-only writes verify and never touch real settings\n");
 
     // ---- Corrupted DSi slot (bad CRC) is ignored
     reset_flash();

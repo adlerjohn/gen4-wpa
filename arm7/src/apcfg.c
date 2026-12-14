@@ -284,7 +284,12 @@ int apcfg_filter_write(apcfg_state *st, apcfg_read_fn rd, uint32_t addr,
     uint32_t page_addr = vstart + page * APCFG_PAGE_SIZE;
     uint32_t off = addr - page_addr;
     if (off + size > APCFG_PAGE_SIZE)
-        return APCFG_WRITE_DROP;
+        size = APCFG_PAGE_SIZE - off;
+
+    // The virtual view always reflects what the ARM9 wrote, so that DWC's
+    // write-then-verify loops terminate. Changes other than the user ID only
+    // live until the game is restarted.
+    memcpy(st->vpage[page] + off, data, size);
 
     // Which part of the user-ID range does this write cover?
     uint32_t from = off > AP_UID_START ? off : AP_UID_START;
@@ -295,10 +300,6 @@ int apcfg_filter_write(apcfg_state *st, apcfg_read_fn rd, uint32_t addr,
     rd(page_addr, APCFG_PAGE_SIZE, merged);
     memcpy(merged + from, data + (from - off), to - from);
     set_crc(merged);
-
-    // Keep the virtual view in sync so read-back verification matches.
-    memcpy(st->vpage[page] + from, data + (from - off), to - from);
-    set_crc(st->vpage[page]);
 
     *out_addr = page_addr;
     return APCFG_WRITE_MERGED;

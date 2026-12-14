@@ -83,8 +83,22 @@ void eapol_start(eapol_ctx *ctx, const uint8_t pmk[32],
     ctx->group = group;
 }
 
+void eapol_set_ie(eapol_ctx *ctx, const uint8_t *ie, size_t len)
+{
+    if (len < 2 || len > sizeof(ctx->ie) || (size_t)ie[1] + 2 != len)
+        return;
+    memcpy(ctx->ie, ie, len);
+    ctx->ie_len = (uint8_t)len;
+}
+
 size_t eapol_build_ie(const eapol_ctx *ctx, uint8_t *out)
 {
+    if (ctx->ie_len)
+    {
+        memcpy(out, ctx->ie, ctx->ie_len);
+        return ctx->ie_len;
+    }
+
     if (ctx->proto == EAPOL_PROTO_RSN)
     {
         static const uint8_t tmpl[22] = {
@@ -295,7 +309,7 @@ static bool replay_ok(const eapol_ctx *ctx, const uint8_t *replay)
 static int rx_pairwise_msg1(eapol_ctx *ctx, int version, uint8_t *frame,
                             uint8_t desc_type)
 {
-    uint8_t ie[32];
+    uint8_t ie[40];
 
     memcpy(ctx->replay, frame + KEY_REPLAY, 8);
     ctx->replay_valid = true;
