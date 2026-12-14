@@ -87,6 +87,8 @@ uint16_t apcfg_crc16(const uint8_t *data, size_t len);
 
 // Reads the firmware and (re)builds the virtual pages. `nvram_size` is the
 // flash size (0x20000 on DSi/3DS). Returns true if the state is usable.
+// Uses static work buffers (it runs on the game's small SPI thread stack),
+// so it is not reentrant: call it from one thread only.
 bool apcfg_load(apcfg_state *st, apcfg_read_fn rd);
 
 // Overlays the virtual pages over `buf`, which holds the real contents of
