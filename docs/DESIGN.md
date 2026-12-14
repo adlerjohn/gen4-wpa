@@ -48,7 +48,7 @@ nothing changes: the game runs exactly as before.
 
 `0x027C0000-0x027D7FFF` (96 KB) is free in nds-bootstrap's DSi-mode layout:
 it sits between the patched end of the ARM9 heap (`0x027C0000`) and
-nds-bootstrap's cache tables (`0x027D8000`). The payload uses about 36 KB.
+nds-bootstrap's cache tables (`0x027D8000`). The payload uses about 39 KB.
 
 ### WM request hooks (`arm7/src/wm_twl.c`)
 
@@ -119,8 +119,18 @@ The supplicant handles the IEEE 802.11i 4-way handshake and group key
 handshake for RSN and WPA1, with CCMP and TKIP, and descriptor versions 1
 (HMAC-MD5/RC4) and 2 (HMAC-SHA1/AES key wrap). It validates replay counters
 and MICs. The PMK normally comes precomputed from the DSi settings. If it is
-missing, the supplicant derives it with PBKDF2 (4096 iterations), which takes
-a few seconds on the ARM7.
+missing, the supplicant derives it with PBKDF2 (4096 iterations). That is
+the only hot path, so the SHA-1 code is built with `-O2`, pads in whole
+blocks and runs its rounds as four fixed-function loops, and PBKDF2
+compresses the HMAC key's inner and outer pad blocks once, leaving two SHA-1
+compressions per iteration instead of four. In melonDS (DSi mode) the
+derivation alone takes 11.5 s of emulated ARM7 time, down from 49 s before
+these changes (a test ROM running the payload's `pbkdf2_sha1` from main RAM
+with interrupts off). In Platinum's Test Connection, a passphrase-only
+connection associates about 760 frames (12.7 s) later than one with a
+stored PMK; before these changes it was about 3200 frames (53 s). The
+derived PMK is kept for the session, keyed by SSID and passphrase, so WCM's
+connection retries do not derive it again.
 
 ### Access point virtualization (`apcfg.c`)
 
@@ -139,6 +149,17 @@ read-back verification loops still terminate. Only the WFC user-ID bytes are
 merged into the real flash, so the user's real connection settings are never
 modified in DSi mode. When no DSi slot is configured, reads pass through
 untouched, and DS slots (open/WEP) still connect through the Atheros module.
+
+The NVRAM hooks run on the game's SPI thread, which NitroSDK creates with a
+512-byte stack (`SPI_THREAD_STACK_SIZE`), and the first hooked access builds
+the virtual pages there. `apcfg_load` therefore keeps its work buffers
+(about 2.2 KB: three DS pages, one DSi slot, the parsed entries) in static
+memory. With them on the stack it overflowed the SPI thread's stack; in
+Mario Kart DS that crashed the ARM7 at boot. Per GCC's `-fstack-usage`, the
+deepest hook path (`h_nvram_page_write` or `h_nvram_page_program` calling
+`apcfg_load`) now needs about 120 bytes of payload stack, plus the game's own
+NVRAM functions. `arm7/Makefile` builds `apcfg.c` with `-Wstack-usage=256`,
+so a large local there fails the build.
 
 Consequence for players: when at least one DSi connection (4-6) is set up,
 Nintendo WFC Settings in the game shows the virtual list (for example the
@@ -165,10 +186,10 @@ aligned, because every 64-bit member is naturally aligned. The structure is
 
 | What | How |
 | --- | --- |
-| Crypto primitives | Known-answer tests (FIPS, RFC 2202, IEEE 802.11i, RFC 3394, RFC 6229) |
+| Crypto primitives | Known-answer tests (FIPS, RFC 2202, IEEE 802.11i, RFC 3394, RFC 6229), plus SHA-1 padding boundaries and PBKDF2 key lengths 63, 64 and 100 against Python's `hashlib` |
 | EAPOL supplicant | Simulated authenticator: 5 cipher/protocol combinations, forged/replayed frames, rekey |
 | AP virtualization | Simulated 128 KB DSi flash, including DWC-style read-modify-write/verify |
-| ARM7 payload | Builds with `-Werror` for all six supported dumps |
+| ARM7 payload | Builds with `-Werror` for all six supported dumps; `apcfg.c` also with `-Wstack-usage=256` (SPI thread stack) |
 | End to end (emulator) | Modified melonDS (`tests/melonds/`), all six dumps: Nintendo WFC Settings → Test Connection succeeds against an open AP, a WPA2-PSK AP (PMK stored, and passphrase only so the payload runs PBKDF2) and an open DS connection 1; a wrong passphrase fails with error 51300 and sends no data; DS mode uses the original NTR wireless code |
 | BPS patches | `patch/check_bps.py`: patches reproduce the expected target, and no literal 32-byte window they carry occurs in the clean ROM |
 | Real hardware | Not tested yet (DSi/3DS with TWiLight Menu++ and nds-bootstrap in DSi mode) |

@@ -106,7 +106,8 @@ point named "melonAP"):
 - WPA/WPA2 **Personal** (PSK) only, as on the DSi itself. WPA2-AES is tested
   end to end in the emulator; WPA/TKIP is covered by host tests only.
 - If System Settings stored the passphrase without the precomputed key, the
-  first connection takes a few extra seconds while the game derives it.
+  first connection takes about 13 extra seconds while the game derives it
+  (once per session).
 - There is no in-game notice pointing to System Settings (this would need
   ARM9 changes; see [docs/research/arm9.md](docs/research/arm9.md)).
 - US releases only (Diamond and Pearl rev 5, Platinum rev 0 and 1,
