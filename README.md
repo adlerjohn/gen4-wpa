@@ -54,4 +54,5 @@ contains no game data and no patched ROMs.
 ## License
 
 Apache-2.0 (see [LICENSE](LICENSE)); the DSWiFi-derived files remain under
-MIT as noted in their headers.
+MIT as noted in their headers. The melonDS test harness in
+[tests/melonds/](tests/melonds/) is GPL-3.0-or-later.

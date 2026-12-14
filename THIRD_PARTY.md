@@ -45,4 +45,5 @@ SOFTWARE.
   the WM ARM7 request/callback protocol and structure layouts.
 - pret/pokeplatinum, pret/pokeheartgold, pret/pokediamond: game layout.
 - nds-bootstrap (DS-Homebrew): runtime environment of DS games in DSi mode.
-- melonDS: DSi Atheros emulation details, for testing.
+- melonDS: DSi Atheros emulation details. A modified copy is used for
+  testing only; see `tests/melonds/` (GPL-3.0-or-later).
