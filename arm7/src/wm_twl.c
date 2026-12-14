@@ -555,18 +555,52 @@ ARM_FN void h_end_scan(void *msg)
     cb_simple(WM_APIID_END_SCAN, WM_ERRCODE_SUCCESS);
 }
 
+static wifi_bss reconnect_bss;
+static bool have_reconnect_bss;
+
 ARM_FN void h_start_connect(void *msg)
 {
     u8 *st = wm_status;
     const u8 *req = msg;
+    const u8 *pinfo = (const u8 *)le32(req + CONN_pInfo);
 
     if (!infra)
     {
-        g_orig_req[WM_APIID_START_CONNECT](msg);
-        return;
+        // WCM may reset WM after a failed attempt and reconnect without a new
+        // scan. An access point from our own scan table belongs to the
+        // Atheros path, so bring that back up instead of handing the request
+        // to the NTR code (which is only right for DS-to-DS parents).
+        const wifi_bss *seen = (st && pinfo && le16(pinfo + BSS_gameInfoLength) == 0)
+                                   ? wifi_scan_find(pinfo + BSS_bssid) : NULL;
+        if (seen)
+        {
+            // wifi_start() clears the scan table; keep what we parsed.
+            reconnect_bss = *seen;
+            have_reconnect_bss = true;
+        }
+        if (!seen || !infra_begin())
+        {
+            // Never let the NTR path join a network that is configured as
+            // WPA: it can only do open/WEP, so it would accept an open
+            // look-alike with the same SSID.
+            if (pinfo && st)
+            {
+                u16 sl = le16(pinfo + BSS_ssidLength);
+                const apcfg_entry *e = apcfg_find(&ap, pinfo + BSS_ssid,
+                                                  sl > 32 ? 32 : sl);
+                if (e && e->security >= APSEC_WPA_TKIP)
+                {
+                    u8 *cb = cb_begin(WM_APIID_START_CONNECT, WM_ERRCODE_FAILED);
+                    put_le16(cb + 8, WM_STATECODE_CONNECT_START);
+                    WMSP_ReturnResult2Wm9(cb);
+                    return;
+                }
+            }
+            g_orig_req[WM_APIID_START_CONNECT](msg);
+            return;
+        }
     }
 
-    const u8 *pinfo = (const u8 *)le32(req + CONN_pInfo);
     if (ST16(st, WMST_state) != WM_STATE_IDLE || !pinfo)
     {
         u8 *cb = cb_begin(WM_APIID_START_CONNECT, WM_ERRCODE_ILLEGAL_STATE);
@@ -587,6 +621,10 @@ ARM_FN void h_start_connect(void *msg)
     memset(&a, 0, sizeof(a));
 
     const wifi_bss *known = wifi_scan_find(pinfo + BSS_bssid);
+    if (!known && have_reconnect_bss &&
+        memcmp(reconnect_bss.bssid, pinfo + BSS_bssid, 6) == 0)
+        known = &reconnect_bss;
+    have_reconnect_bss = false;
     if (known)
     {
         a.bss = *known;
