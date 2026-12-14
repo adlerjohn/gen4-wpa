@@ -125,11 +125,12 @@ blocks and runs its rounds as four fixed-function loops, and PBKDF2
 compresses the HMAC key's inner and outer pad blocks once, leaving two SHA-1
 compressions per iteration instead of four. In melonDS (DSi mode) the
 derivation alone takes 11.5 s of emulated ARM7 time, down from 49 s before
-these changes. That was measured with a test ROM that runs the payload's
-`pbkdf2_sha1` from main RAM with interrupts off; in the game, interrupts and
-the other ARM7 threads add to it. The derived PMK is kept for the session,
-keyed by SSID and passphrase, so WCM's connection retries do not derive it
-again.
+these changes (a test ROM running the payload's `pbkdf2_sha1` from main RAM
+with interrupts off). In Platinum's Test Connection, a passphrase-only
+connection associates about 760 frames (12.7 s) later than one with a
+stored PMK; before these changes it was about 3200 frames (53 s). The
+derived PMK is kept for the session, keyed by SSID and passphrase, so WCM's
+connection retries do not derive it again.
 
 ### Access point virtualization (`apcfg.c`)
 
