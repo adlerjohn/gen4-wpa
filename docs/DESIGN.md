@@ -1,5 +1,8 @@
 # Design: DSi-mode WPA/WPA2 for Gen IV Pokémon
 
+The research behind this design (addresses per game, firmware formats, WMI
+details, emulator findings) is in [research/](research/).
+
 ## Problem
 
 Gen IV games are DS (NTR) titles. Their ARM7 binary is the stock NitroSDK
@@ -147,7 +150,8 @@ until the game is restarted. Connections are managed in System Settings.
 A notice when "Nintendo WFC Settings" is selected in DSi mode, pointing to
 System Settings, would need ARM9 overlay code and a new text-archive entry
 per game. It is not part of this version; the patch changes only the ARM7
-binary and the ROM header.
+binary and the ROM header. Starting points are in
+[research/arm9.md](research/arm9.md).
 
 ## WMStatus layout
 
