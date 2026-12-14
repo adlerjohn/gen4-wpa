@@ -1,0 +1,13 @@
+# HeartGold/SoulSilver: title -> main menu (3rd DOWN: Nintendo Wi-Fi
+# Connection Settings) -> Connection 1 -> Test Connection.
+1620 press START 6
+1900 press A 4
+2400 press DOWN 4
+2430 press DOWN 4
+2460 press DOWN 4
+2550 press A 4
+2800 touch 90 95 4
+2950 touch 45 62 4
+3100 touch 190 36 4
+3550 shot result
+9000 shot final
