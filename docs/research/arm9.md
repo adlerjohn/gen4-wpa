@@ -3,7 +3,8 @@
 The patch changes only the ARM7 binary. A natural next step is an ARM9
 change: when the player opens "Nintendo WFC Settings" in DSi mode, show a
 short notice that connections are managed in System Settings. These are the
-places to start, checked in the pret decompilations.
+places to start, checked in the pret decompilations and, for Diamond/Pearl,
+against the dumps as well.
 
 ## Platinum (`pret/pokeplatinum`)
 
@@ -40,7 +41,9 @@ Most of this decompilation is still assembly, so the names below are pret's
 address labels (`sub_`/`UNK_` in the static ARM9, `ovNN_` in overlay NN),
 which give the Diamond address. pret builds the supported rev 5 dumps
 byte-identically: `pokediamond.us.sha1` and `pokepearl.us.sha1` hold the same
-SHA-1s as `patch/games.json`.
+SHA-1s as `patch/games.json`. The addresses, code paths, tables and text
+below were also checked against both dumps, by disassembling the ARM9 binary
+and overlays and decoding the text banks.
 
 - The main menu is overlay **83** (`OVERLAY_83` in `arm9/arm9.lsf`, labelled
   "Load Screen"; code in `arm9/overlays/83/asm/overlay_83.s`). Its template
@@ -73,15 +76,16 @@ SHA-1s as `patch/games.json`.
   (`DWC_UTILITY_WORK_SIZE`) and calls `ov13_02223494(work, 1, 0)`, which is
   `DWC_StartUtility(work, DWC_LANGUAGE_ENGLISH, DWC_UTILITY_TOP_MENU_COMMON)`.
   Unlike Platinum, it does not call `DWC_SetAuthServer` first. pret's
-  assembly spells this call `ov07_02211E60` because overlays 7 and 13 both
+  assembly spells this call `ov07_02211E60` because overlays 7, 8 and 13 all
   load at 0x02211E60. The code that runs is overlay 13's
   (`arm9/overlays/13/asm/overlay_13_init.s`).
 - The menu has no alert flow. The "WFC user information erased" alert runs
   at boot instead, before the title screen. `NitroMain`
-  (`arm9/src/main.c`) calls `sub_020337E8(3)` on every start
+  (`arm9/src/main.c`) calls `sub_020337E8(3)` at 0x02000CC4 on every start
   (`arm9/src/unk_020337E8.c`, a wrapper around `DWC_Init`). If the result is
   3 (`DWC_INIT_RESULT_DESTROY_OTHER_SETTING`), it calls
-  `ShowWFCUserInfoWarning` (`arm9/src/wfc_user_info_warning.c`).
+  `ShowWFCUserInfoWarning` at 0x02034188
+  (`arm9/src/wfc_user_info_warning.c`).
 - `DWC_Init` reads all of DWC's connection-setting pages through the ARM7
   NVRAM service. If their CRCs are bad it may also rewrite them. In DSi mode,
   this boot check therefore already goes through `apcfg.c`'s virtual pages.
@@ -96,15 +100,17 @@ SHA-1s as `patch/games.json`.
   **494**, where 11 is "NINTENDO WFC SETTINGS". The boot alert uses bank
   **613** (Wi-Fi Connection messages), entry 15. There is no separate bank
   of main menu alerts, as there is in Platinum.
-- Pearl is built from the same sources. In the ARM9 code, the version
-  conditionals swap instructions of equal size. The one exception is a
-  Pearl-only Thumb instruction in `sub_020777D4`, which fills alignment
-  padding. So the static ARM9 code and `.rodata` should be at the same
-  addresses as in Diamond. Pearl's static `.data` is a few bytes larger,
-  because `filesystem.c` uses a longer path (`personal_pearl/personal.narc`).
-  That moves later `.data` and `.bss`, and it moves the overlay load
-  addresses unless alignment absorbs the difference. None of the Pearl
-  addresses were checked against a dump.
+- Pearl: every address above is the same as in Diamond. The code and tables
+  above are byte-identical, and the two text entries decode the same.
+  - The overlay table matches for all 87 overlays (load address, size,
+    BSS), and so do the static ARM9 size and BSS end (0x021D74E0).
+  - Pearl's static `.data` is laid out slightly differently: most of it
+    sits 8 bytes higher, consistent with the longer
+    `personal_pearl/personal.narc` path in `filesystem.c`. Pointer literals
+    into `.data` therefore differ between the games, but none of the code
+    or tables cited here do.
+  - Overlay 83 differs only in a few version-specific constants and in two
+    calls into the secure area, whose contents differ per game.
 
 ## Practical notes
 
