@@ -71,7 +71,7 @@ static void make_twl_slot(int i, const char *ssid, uint8_t wpa_type,
         p[0xE7] = wpa_type ? 0x10 : 0x00;
         p[0xE8] = (uint8_t)strlen(ssid);
         p[0xEA] = 0xDC; p[0xEB] = 0x05; // MTU 1500
-        p[0xEF] = (uint8_t)(0x10 << i);
+        p[0xEF] = 0x01; // real DSi firmware uses 0x01 for slots 4-6
         if (pmk)
             memcpy(p + 0x100, pmk, 32);
         if (pass)
@@ -80,7 +80,10 @@ static void make_twl_slot(int i, const char *ssid, uint8_t wpa_type,
     }
     else
     {
+        // Seen on real consoles: an emptied slot keeps 0xEF = 0x01 but has
+        // wpa_mode 0xFF and no SSID. It must be treated as unconfigured.
         p[0xE7] = 0xFF;
+        p[0xEF] = 0x01;
     }
     crc_page(p);
     uint16_t c = apcfg_crc16(p + 0x100, 0xFE);
