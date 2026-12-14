@@ -732,6 +732,7 @@ ARM_FN void h_nvram_read(u32 addr, u32 size, u8 *buf)
     apcfg_patch_read(&ap, addr, buf, size);
 }
 
+// Page write (erase + program in one command).
 ARM_FN void h_nvram_page_write(u32 addr, u16 size, const u8 *buf)
 {
     static u8 merged[APCFG_PAGE_SIZE] __attribute__((aligned(4)));
@@ -746,6 +747,47 @@ ARM_FN void h_nvram_page_write(u32 addr, u16 size, const u8 *buf)
             NVRAM_PageWrite(addr, size, buf);
             break;
         case APCFG_WRITE_MERGED:
+            NVRAM_PageWrite(out_addr, APCFG_PAGE_SIZE, merged);
+            break;
+        default:
+            break;
+    }
+}
+
+static bool in_virtual_pages(u32 addr)
+{
+    return ap.loaded && ap.virtualize && addr >= ap.ds_base &&
+           addr < ap.ds_base + APCFG_NUM_SLOTS * APCFG_PAGE_SIZE;
+}
+
+// Page erase: never erase a real connection page while it is virtualized.
+// The page program that follows is turned into a merged page write.
+ARM_FN void h_nvram_page_erase(u32 addr)
+{
+    if (!ap.loaded)
+        apcfg_load(&ap, nv_read);
+    if (in_virtual_pages(addr))
+        return;
+    NVRAM_PageErase(addr);
+}
+
+// Page program (bits 1 -> 0 only, after an erase).
+ARM_FN void h_nvram_page_program(u32 addr, u16 size, const u8 *buf)
+{
+    static u8 merged[APCFG_PAGE_SIZE] __attribute__((aligned(4)));
+    u32 out_addr;
+
+    if (!ap.loaded)
+        apcfg_load(&ap, nv_read);
+
+    switch (apcfg_filter_write(&ap, nv_read, addr, buf, size, merged, &out_addr))
+    {
+        case APCFG_WRITE_PASS:
+            NVRAM_PageProgram(addr, size, buf);
+            break;
+        case APCFG_WRITE_MERGED:
+            // The real page was not erased (see h_nvram_page_erase), so use
+            // a page write, which erases and programs.
             NVRAM_PageWrite(out_addr, APCFG_PAGE_SIZE, merged);
             break;
         default:

@@ -43,11 +43,13 @@ typedef void (*os_alarm_fn)(void *arg);
 #define OS_GetTick() \
     GAME_FN(G_OS_GetTick, u64, void)()
 
-// OS_SetAlarm(OSAlarm *, OSTick, OSAlarmHandler, void *). The 64-bit tick
-// argument placement follows the AAPCS (r2:r3) which is what MWCC emits;
-// patch/locate_arm7.py verifies this at a call site in the binary.
-#define OS_SetAlarm(a, tick, fn, arg) \
-    GAME_FN(G_OS_SetAlarm, void, os_alarm_t *, u64, os_alarm_fn, void *)(a, tick, fn, arg)
+// OS_SetAlarm(OSAlarm *, OSTick, OSAlarmHandler, void *). Metrowerks passes
+// the 64-bit tick packed in r1:r2 (not AAPCS r2:r3), the handler in r3 and
+// the argument on the stack (verified in all three ARM7 builds), so the
+// prototype uses two 32-bit halves.
+#define OS_SetAlarm(a, tick, fn, arg)                                          \
+    GAME_FN(G_OS_SetAlarm, void, os_alarm_t *, u32, u32, os_alarm_fn, void *)( \
+        a, (u32)(tick), (u32)((u64)(tick) >> 32), fn, arg)
 
 // OS tick = 33.513982 MHz / 64
 #define OS_MS_TO_TICKS(ms) (((u64)(ms) * 33514u) / 64u)
@@ -66,6 +68,10 @@ typedef void (*os_alarm_fn)(void *arg);
     GAME_FN(G_NVRAM_ReadDataBytes, void, u32, u32, void *)(addr, size, buf)
 #define NVRAM_PageWrite(addr, size, buf) \
     GAME_FN(G_NVRAM_PageWrite, void, u32, u16, const void *)(addr, size, buf)
+#define NVRAM_PageProgram(addr, size, buf) \
+    GAME_FN(G_NVRAM_PageProgram, void, u32, u16, const void *)(addr, size, buf)
+#define NVRAM_PageErase(addr) \
+    GAME_FN(G_NVRAM_PageErase, void, u32)(addr)
 
 // WM API ids
 enum
