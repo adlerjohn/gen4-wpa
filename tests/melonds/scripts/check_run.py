@@ -6,6 +6,7 @@ usage: check_run.py CASE LOG [LABEL]
   CASE open     open melonAP: data must go over the DSi Atheros path
   CASE wpa2     WPA2-PSK melonAP: handshake and keys verified, then data
   CASE badpsk   AP passphrase differs: handshake must fail, no data at all
+  CASE ntr      DS mode: the original NTR wireless code must carry the data
 """
 import re
 import sys
@@ -32,10 +33,16 @@ def main():
     dsi = '[path] first data frame sent via DSi Atheros' in log
     ntr = '[path] first data frame sent via NTR wifi' in log
     need(st, 'emulator did not finish (no [stats] line)')
-    need(not ntr, 'data went over the NTR radio (fallback)')
+    if case == 'ntr':
+        need(ntr, 'no data over the NTR radio')
+        need(not dsi, 'the DSi Atheros path was used in DS mode')
+        need('[wpa]' not in log or 'associated' not in log, 'WPA code ran')
+    else:
+        need(not ntr, 'data went over the NTR radio (fallback)')
 
-    if case in ('open', 'wpa2'):
-        need(dsi, 'no data over the DSi Atheros path')
+    if case in ('open', 'wpa2', 'ntr'):
+        if case != 'ntr':
+            need(dsi, 'no data over the DSi Atheros path')
         for k in ('dhcp_disc', 'dhcp_req', 'dns', 'syn', 'http'):
             need(st.get(k, 0) >= 1, 'fake network saw no %s' % k)
     if case == 'wpa2':
@@ -48,7 +55,7 @@ def main():
         need('[wpa] FAIL: msg2 MIC mismatch' in log, 'no MIC mismatch reported')
         need('port authorized' not in log, 'port was authorized')
         need(not dsi and st.get('tx', 0) == 0, 'data was sent')
-    if case not in ('open', 'wpa2', 'badpsk'):
+    if case not in ('open', 'wpa2', 'badpsk', 'ntr'):
         errors.append('unknown case %s' % case)
 
     for e in errors:

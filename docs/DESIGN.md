@@ -59,6 +59,14 @@ The patched request-table entries point to `h_*` (ARM-mode) handlers:
 | `Reset`, `End`, `PowerOff` | end the Atheros session (radio path back to DS mode), then call the original |
 | all others | original code |
 
+After a failed attempt WCM may reset WM and call `StartConnect` again without
+a new scan. If the target BSS came from the Atheros scan table (and carries no
+DS game info), the hook restarts the Atheros session instead of falling
+through to the original code; that original NTR path is only right for
+DS-to-DS parents. The NTR path is also never used for an SSID that is
+configured as WPA/WPA2: it can only do open/WEP and would join an open
+look-alike access point with the same name.
+
 Only WCM (Nintendo WFC) uses `StartScanEx` in these games. Local wireless
 (Union Room, Mystery Gift over local wireless, etc.) uses `StartScan`/`StartParent`
 and never touches the new code. The original `StartDCF`, `SetWEPKeyEx`,
@@ -129,10 +137,17 @@ merged into the real flash, so the user's real connection settings are never
 modified in DSi mode. When no DSi slot is configured, reads pass through
 untouched, and DS slots (open/WEP) still connect through the Atheros module.
 
-### ARM9 main menu (planned)
+Consequence for players: when at least one DSi connection (4-6) is set up,
+Nintendo WFC Settings in the game shows the virtual list (for example the
+DSi connection 4 as "Connection 1, Ready"), and changes made there last only
+until the game is restarted. Connections are managed in System Settings.
 
-Selecting "Nintendo WFC Settings" in DSi mode shows a message asking the user to configure the connection in the DSi/3DS
-System Settings. The message is a new entry in the main-menu text archive.
+### ARM9 main menu notice (not implemented)
+
+A notice when "Nintendo WFC Settings" is selected in DSi mode, pointing to
+System Settings, would need ARM9 overlay code and a new text-archive entry
+per game. It is not part of this version; the patch changes only the ARM7
+binary and the ROM header.
 
 ## WMStatus layout
 
@@ -149,4 +164,12 @@ aligned, because every 64-bit member is naturally aligned. The structure is
 | Crypto primitives | Known-answer tests (FIPS, RFC 2202, IEEE 802.11i, RFC 3394, RFC 6229) |
 | EAPOL supplicant | Simulated authenticator: 5 cipher/protocol combinations, forged/replayed frames, rekey |
 | AP virtualization | Simulated 128 KB DSi flash, including DWC-style read-modify-write/verify |
-| ARM7 payload | Builds with `-Werror`; hardware/emulator testing pending (needs ROMs and DSi dumps) |
+| ARM7 payload | Builds with `-Werror` for all six supported dumps |
+| End to end (emulator) | Modified melonDS (`tests/melonds/`), all six dumps: Nintendo WFC Settings → Test Connection succeeds against an open AP, a WPA2-PSK AP (PMK stored, and passphrase only so the payload runs PBKDF2) and an open DS connection 1; a wrong passphrase fails with error 51300 and sends no data; DS mode uses the original NTR wireless code |
+| BPS patches | `patch/check_bps.py`: patches reproduce the expected target, and no literal 32-byte window they carry occurs in the clean ROM |
+| Real hardware | Not tested yet (DSi/3DS with TWiLight Menu++ and nds-bootstrap in DSi mode) |
+
+The emulator boots the game directly in DSi mode with nds-bootstrap's memory
+layout (16 MB, SCFG unlocked) rather than running nds-bootstrap itself, and its
+access point checks the WPA key management (handshake MICs, RSN IE, installed
+keys) but does not encrypt frames on the emulated air.

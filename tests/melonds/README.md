@@ -19,7 +19,7 @@ upstream.
 | `run_wfc_tests.sh` | end-to-end connection tests (see below) |
 | `make_test_firmware.py` | derives a firmware image holding only the test network |
 | `contact.py` | stitches screenshots into a contact sheet |
-| `scripts/` | input scripts and the log checker used by the tests |
+| `scripts/` | intro/menu input scripts, ROM identification and the log checker |
 
 ## The patches
 
@@ -48,17 +48,21 @@ cmake -S melonDS-src -B melonDS-src/build -DBUILD_QT_SDL=OFF -DBUILD_HEADLESS=ON
       -DENABLE_OGLRENDERER=OFF -DENABLE_GDBSTUB=OFF -DENABLE_JIT=OFF \
       -DCMAKE_BUILD_TYPE=Release
 cmake --build melonDS-src/build -j
-./run_wfc_tests.sh platinum.nds bios9i.bin bios7i.bin dsi_firmware.bin
+./run_wfc_tests.sh game.nds bios9i.bin bios7i.bin dsi_firmware.bin
 ```
 
-Inputs are your own dumps: a clean Pokemon Platinum (USA) ROM and the DSi
-ARM9i/ARM7i BIOS and firmware. The patched ROM, the save and the derived
+Inputs are your own dumps: a clean ROM of a supported game (Diamond, Pearl,
+Platinum rev 0/1, HeartGold or SoulSilver, USA; `patch/games.json`) and the
+DSi ARM9i/ARM7i BIOS and firmware. The patched ROM, the save and the derived
 firmware images are created in a temporary directory that is removed when the
 script exits. `make_test_firmware.py` rewrites all six Wi-Fi slots, so your
 own network names and passwords are never used.
 
-The runner plays the new-game intro (DS mode, clean ROM) to get a save, then
-runs Nintendo WFC Settings, Connection 1, Test Connection in DSi mode:
+The runner plays the new-game intro (DS mode, clean ROM) to get a save
+(`scripts/intro.py`: reactive rules per game; for HeartGold/SoulSilver it also
+walks downstairs, since the menu only unlocks after Mom's scene), then runs
+Nintendo WFC Settings, Connection 1, Test Connection in DSi mode
+(`scripts/wfc_test_dppt.txt`, `scripts/wfc_test_hg.txt`):
 
 | Case | Access point | Expected |
 | --- | --- | --- |
@@ -66,6 +70,10 @@ runs Nintendo WFC Settings, Connection 1, Test Connection in DSi mode:
 | `wpa2` | WPA2-PSK, PMK stored | handshake and keys verified, success |
 | `wpa2_nopmk` | WPA2-PSK, passphrase only | the payload derives the PMK, success |
 | `badpsk` | WPA2-PSK, other passphrase | MIC failure, error 51300, no data on either radio |
+| `ds_slot_dsi` | open, in DS connection 1 (no DSi connections) | success over the DSi Atheros path |
+| `ds_mode` | open, in DS connection 1, game in DS mode | success over the original NTR wireless code |
+
+All six supported dumps pass all cases.
 
 Known limitation: a save created through a chain of savestate loads could not
 be written in this DSi-mode setup (the ARM7 card thread stalled), so the

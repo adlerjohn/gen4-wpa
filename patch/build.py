@@ -180,7 +180,7 @@ def main():
     with open(args.rom, 'rb') as f:
         rom = f.read()
     game = identify(rom)
-    outdir = os.path.join(args.build_dir, game['id'])
+    outdir = os.path.join(os.path.abspath(args.build_dir), game["id"])
     os.makedirs(outdir, exist_ok=True)
 
     a7off, a7entry, a7ram, a7size = struct.unpack_from('<4I', rom, 0x30)
